@@ -102,8 +102,8 @@
 
       <!-- タブ①：プロジェクト・機器進捗 -->
       <div id="admin-tab-projects" class="space-y-4">
-        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-          <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-slate-500">対象プロジェクト</span>
             <div class="flex gap-2">
               <button onclick="loadAllData()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-bold text-slate-600">
@@ -115,7 +115,17 @@
             </div>
           </div>
           <select id="admin-project-select" onchange="renderAdminDevices()" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 font-bold text-base"></select>
-          <div id="admin-project-meta" class="mt-2 text-xs text-slate-500"></div>
+
+          <!-- 担当メンバー表示＆編集エリア -->
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="space-y-1 min-w-0">
+              <div id="admin-project-members" class="flex flex-wrap items-center gap-1.5"></div>
+              <div id="admin-project-meta" class="text-[11px] text-slate-500"></div>
+            </div>
+            <button type="button" onclick="openAssignMembersModal()" class="text-xs bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 px-3 py-2 rounded-lg font-bold shrink-0 self-start sm:self-center shadow-sm">
+              <i class="fa-solid fa-user-check mr-1"></i>担当メンバー編集
+            </button>
+          </div>
         </div>
 
         <div id="admin-device-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
@@ -126,7 +136,7 @@
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="font-bold text-sm text-slate-900">登録アカウント一覧</h2>
-            <p class="text-xs text-slate-500 mt-0.5">協力会社・自社担当者のログインID発行や権限変更が行えます</p>
+            <p class="text-xs text-slate-500 mt-0.5">協力会社・自社担当者のログインID発行や担当現場の紐づけができます</p>
           </div>
           <button onclick="openNewUserModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-1.5 shrink-0">
             <i class="fa-solid fa-user-plus"></i> 新規アカウント発行
@@ -144,7 +154,7 @@
 
   <!-- 新規プロジェクトモーダル -->
   <div id="project-modal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
       <div class="flex justify-between items-center pb-3 border-b">
         <h3 class="font-bold text-base">新規プロジェクト作成</h3>
         <button onclick="closeModal('project-modal')" class="text-slate-400 p-1"><i class="fa-solid fa-xmark"></i></button>
@@ -155,15 +165,35 @@
           <input type="text" id="new-proj-name" required placeholder="例: 神戸支店 空調更新工事" class="w-full p-3 rounded-xl border border-slate-300 text-base">
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">担当協力会社名 *</label>
-          <input type="text" id="new-proj-company" list="company-suggestions" required placeholder="選択または入力（例: 株式会社サンプル電設）" class="w-full p-3 rounded-xl border border-slate-300 text-base">
-          <p class="text-[11px] text-slate-400 mt-1">※アカウントの会社名と一致させると該当協力会社に表示されます</p>
+          <label class="block text-xs font-bold text-slate-600 mb-1">担当する協力会社メンバー（複数選択可） *</label>
+          <div id="new-proj-members-box" class="max-h-44 overflow-y-auto border border-slate-300 rounded-xl p-2.5 bg-slate-50 space-y-1.5"></div>
+          <p class="text-[11px] text-slate-400 mt-1">※チェックを入れた担当者の画面にのみこの案件が表示されます</p>
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">納期・備考</label>
           <input type="text" id="new-proj-note" placeholder="例: 2027年2月末完了予定" class="w-full p-3 rounded-xl border border-slate-300 text-base">
         </div>
         <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl text-base">作成する</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 既存プロジェクトの担当メンバー編集モーダル -->
+  <div id="assign-members-modal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center pb-3 border-b">
+        <h3 class="font-bold text-base">担当メンバーの割り当て編集</h3>
+        <button onclick="closeModal('assign-members-modal')" class="text-slate-400 p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="submitAssignMembers(event)" class="space-y-3.5 mt-4">
+        <p id="assign-modal-proj-title" class="text-xs font-bold text-blue-700 bg-blue-50 p-2.5 rounded-xl"></p>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">この案件を担当するメンバーを選択</label>
+          <div id="edit-proj-members-box" class="max-h-60 overflow-y-auto border border-slate-300 rounded-xl p-2.5 bg-slate-50 space-y-1.5"></div>
+        </div>
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl text-base">
+          担当メンバーを保存する
+        </button>
       </form>
     </div>
   </div>
@@ -189,7 +219,7 @@
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">担当者名（表示名） *</label>
-          <input type="text" id="new-user-name" required placeholder="例: 鈴木 一郎（関西設備工業）" class="w-full p-3 rounded-xl border border-slate-300 text-base">
+          <input type="text" id="new-user-name" required placeholder="例: 鈴木 一郎" class="w-full p-3 rounded-xl border border-slate-300 text-base">
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">ログイン用メールアドレス *</label>
@@ -248,6 +278,7 @@
     let projects = [];
     let devices = [];
     let allProfiles = [];
+    let projectMembers = [];
     let chatState = {};
 
     function showLoading(msg) {
@@ -333,6 +364,7 @@
       ];
       if (currentProfile && currentProfile.role === 'admin') {
         queries.push(sb.from('profiles').select('*').order('company', { ascending: true }));
+        queries.push(sb.from('project_members').select('*'));
       }
 
       const results = await Promise.all(queries);
@@ -341,6 +373,7 @@
 
       if (currentProfile && currentProfile.role === 'admin') {
         allProfiles = (results[2] && results[2].data) ? results[2].data : [];
+        projectMembers = (results[3] && results[3].data) ? results[3].data : [];
         updateCompanySuggestions();
         renderAdminProjects();
         renderAdminUsers();
@@ -398,6 +431,20 @@
           ? '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">自社管理者</span>'
           : '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">協力会社（現場）</span>';
 
+        // 担当中のプロジェクト名を取得
+        let assignedHtml = '';
+        if (u.role === 'partner') {
+          const myProjIds = projectMembers.filter(pm => pm.user_id === u.id).map(pm => pm.project_id);
+          const myProjs = projects.filter(p => myProjIds.includes(p.id));
+          if (myProjs.length > 0) {
+            assignedHtml = `<div class="mt-2 flex flex-wrap gap-1">${myProjs.map(p => `<span class="text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">${p.name}</span>`).join('')}</div>`;
+          } else {
+            assignedHtml = `<div class="mt-2 text-[11px] text-amber-600">※担当案件未割り当て</div>`;
+          }
+        } else {
+          assignedHtml = `<div class="mt-2 text-[11px] text-blue-600">全プロジェクト管理権限あり</div>`;
+        }
+
         const deleteBtn = isSelf
           ? '<span class="text-[11px] text-slate-400 font-bold px-2">ログイン中</span>'
           : `<button type="button" onclick="deleteUserAccount('${u.id}', '${u.name.replace(/'/g, "\\'")}')" class="text-xs text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg font-bold"><i class="fa-solid fa-trash-can mr-1"></i>削除</button>`;
@@ -411,6 +458,7 @@
               ${roleBadge}
             </div>
             <div class="font-bold text-base text-slate-900">${u.name}</div>
+            ${assignedHtml}
           </div>
           <div class="pt-2.5 border-t border-slate-100 flex items-center justify-end gap-2">
             <button type="button" onclick="openEditUserModal('${u.id}')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-bold">
@@ -454,7 +502,6 @@
       showLoading('アカウントを発行中...');
 
       try {
-        // 管理者の現在のログインセッションを上書きしない一時クライアントでユーザー作成
         const tempSb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
           auth: { persistSession: false, autoRefreshToken: false }
         });
@@ -465,7 +512,6 @@
           throw new Error('ユーザーの作成に失敗しました（既に登録済みのメールアドレスの可能性があります）。');
         }
 
-        // サーバー側のadmin専用関数でプロフィール登録＆メール確認完了を実行
         const { error: rpcErr } = await sb.rpc('admin_register_user_profile', {
           target_user_id: signUpData.user.id,
           user_name: name,
@@ -577,7 +623,7 @@
       document.getElementById('chat-messages').innerHTML = '';
 
       if (projects.length === 0) {
-        addBotMsg('現在、担当しているプロジェクトが登録されていません。');
+        addBotMsg('現在、あなたに割り当てられているプロジェクトがありません。<br>管理者へ担当割り当てをご依頼ください。');
         setControls('<button onclick="loadAllData().then(startChatFlow)" class="w-full py-3.5 bg-slate-800 text-white rounded-xl font-bold text-sm">再読み込み</button>');
         return;
       }
@@ -680,7 +726,7 @@
       `);
     }
 
-function handleChatPhoto(event) {
+    function handleChatPhoto(event) {
       const file = event.target.files[0];
       if (!file) return;
       showLoading('高画質で写真を準備中...');
@@ -689,21 +735,12 @@ function handleChatPhoto(event) {
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement('canvas');
-          // 施工写真用に4K相当（4000px）まで維持（元の写真がそれ以下なら縮小しない）
           const maxWidth = 4000;
           let w = img.width, h = img.height;
-          if (w > maxWidth) {
-            h = Math.round((h * maxWidth) / w);
-            w = maxWidth;
-          }
-          canvas.width = w;
-          canvas.height = h;
+          if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
+          canvas.width = w; canvas.height = h;
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-
-          // チャット画面のプレビュー用（軽量表示）
           chatState.photoPreview = canvas.toDataURL('image/jpeg', 0.6);
-
-          // サーバー保存用（画質92%の高精細JPEG）
           canvas.toBlob(blob => {
             chatState.photoBlob = blob;
             hideLoading();
@@ -794,15 +831,24 @@ function handleChatPhoto(event) {
       }
     }
 
-    /* ================= 自社管理者UI（プロジェクト・機器） ================= */
+    /* ================= 自社管理者UI（プロジェクト・機器・担当メンバー） ================= */
+    function getAssignedProfiles(projId) {
+      const userIds = projectMembers.filter(pm => pm.project_id === projId).map(pm => pm.user_id);
+      return allProfiles.filter(u => userIds.includes(u.id));
+    }
+
     function renderAdminProjects() {
       const sel = document.getElementById('admin-project-select');
       const prev = sel.value;
       sel.innerHTML = '';
       projects.forEach(p => {
+        const assigned = getAssignedProfiles(p.id);
+        const label = assigned.length > 0
+          ? assigned.map(u => `${u.name}(${u.company})`).join(', ')
+          : '担当者未設定';
         const opt = document.createElement('option');
         opt.value = p.id;
-        opt.textContent = `[${p.id}] ${p.name}（担当: ${p.company}）`;
+        opt.textContent = `[${p.id}] ${p.name}（担当: ${label}）`;
         sel.appendChild(opt);
       });
       if (prev && projects.some(p => p.id === prev)) sel.value = prev;
@@ -812,9 +858,23 @@ function handleChatPhoto(event) {
     function renderAdminDevices() {
       const projId = document.getElementById('admin-project-select').value;
       const proj = projects.find(p => p.id === projId);
+      const membersBox = document.getElementById('admin-project-members');
+      const metaBox = document.getElementById('admin-project-meta');
+
       if (proj) {
-        document.getElementById('admin-project-meta').innerText = `担当協力会社: ${proj.company} ｜ 備考: ${proj.note || 'なし'}`;
+        const assigned = getAssignedProfiles(proj.id);
+        if (assigned.length > 0) {
+          membersBox.innerHTML = '<span class="text-xs font-bold text-slate-600 mr-1">担当:</span>' +
+            assigned.map(u => `<span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">${u.name}（${u.company}）</span>`).join('');
+        } else {
+          membersBox.innerHTML = '<span class="text-xs font-bold text-amber-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>担当者が未割り当てです</span>';
+        }
+        metaBox.innerText = `備考: ${proj.note || 'なし'}`;
+      } else {
+        membersBox.innerHTML = '';
+        metaBox.innerText = '';
       }
+
       const list = document.getElementById('admin-device-list');
       const filtered = devices.filter(d => d.project_id === projId);
       list.innerHTML = '';
@@ -848,30 +908,116 @@ function handleChatPhoto(event) {
       });
     }
 
+    function buildMemberCheckboxes(containerId, selectedUserIds) {
+      const box = document.getElementById(containerId);
+      const partners = allProfiles.filter(u => u.role === 'partner');
+      if (partners.length === 0) {
+        box.innerHTML = '<p class="text-xs text-slate-500 p-2">協力会社アカウントが未登録です。「担当者・協力会社管理」タブから先に作成してください。</p>';
+        return;
+      }
+      box.innerHTML = partners.map(u => {
+        const checked = selectedUserIds.includes(u.id) ? 'checked' : '';
+        return `
+          <label class="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-blue-50">
+            <input type="checkbox" value="${u.id}" ${checked} class="w-4 h-4 accent-blue-600">
+            <div class="text-xs">
+              <span class="font-bold text-slate-900">${u.name}</span>
+              <span class="text-slate-500 ml-1">（${u.company}）</span>
+            </div>
+          </label>
+        `;
+      }).join('');
+    }
+
     function openProjectModal() {
       document.getElementById('new-proj-name').value = '';
-      document.getElementById('new-proj-company').value = '';
       document.getElementById('new-proj-note').value = '';
+      buildMemberCheckboxes('new-proj-members-box', []);
       openModal('project-modal');
     }
 
     async function submitNewProject(e) {
       e.preventDefault();
-      const newId = 'PRJ-' + String(projects.length + 1).padStart(3, '0') + '-' + Math.floor(Math.random()*90+10);
+      const checkedBoxes = [...document.querySelectorAll('#new-proj-members-box input[type="checkbox"]:checked')];
+      if (checkedBoxes.length === 0) {
+        return alert('担当する協力会社メンバーを1名以上選択してください。');
+      }
+      const selectedUserIds = checkedBoxes.map(cb => cb.value);
+      const selectedCompanies = [...new Set(
+        allProfiles.filter(u => selectedUserIds.includes(u.id)).map(u => u.company)
+      )];
+
+      const newId = 'PRJ-' + String(projects.length + 1).padStart(3, '0') + '-' + Math.floor(Math.random() * 90 + 10);
       closeModal('project-modal');
       showLoading('プロジェクト作成中...');
-      const { error } = await sb.from('projects').insert({
-        id: newId,
-        name: document.getElementById('new-proj-name').value.trim(),
-        company: document.getElementById('new-proj-company').value.trim(),
-        note: document.getElementById('new-proj-note').value.trim()
-      });
-      if (error) {
+
+      try {
+        const { error: projErr } = await sb.from('projects').insert({
+          id: newId,
+          name: document.getElementById('new-proj-name').value.trim(),
+          company: selectedCompanies.join(', '),
+          note: document.getElementById('new-proj-note').value.trim()
+        });
+        if (projErr) throw projErr;
+
+        const memberRows = selectedUserIds.map(uid => ({ project_id: newId, user_id: uid }));
+        const { error: memErr } = await sb.from('project_members').insert(memberRows);
+        if (memErr) throw memErr;
+
+        await loadAllData();
+        document.getElementById('admin-project-select').value = newId;
+        renderAdminDevices();
         hideLoading();
-        return alert('作成エラー: ' + error.message);
+      } catch (err) {
+        hideLoading();
+        alert('作成エラー: ' + err.message);
       }
-      await loadAllData();
-      hideLoading();
+    }
+
+    function openAssignMembersModal() {
+      const projId = document.getElementById('admin-project-select').value;
+      const proj = projects.find(p => p.id === projId);
+      if (!proj) return;
+
+      document.getElementById('assign-modal-proj-title').innerText = `[${proj.id}] ${proj.name}`;
+      const currentIds = projectMembers.filter(pm => pm.project_id === projId).map(pm => pm.user_id);
+      buildMemberCheckboxes('edit-proj-members-box', currentIds);
+      openModal('assign-members-modal');
+    }
+
+    async function submitAssignMembers(e) {
+      e.preventDefault();
+      const projId = document.getElementById('admin-project-select').value;
+      const checkedBoxes = [...document.querySelectorAll('#edit-proj-members-box input[type="checkbox"]:checked')];
+      const selectedUserIds = checkedBoxes.map(cb => cb.value);
+
+      closeModal('assign-members-modal');
+      showLoading('担当メンバーを更新中...');
+
+      try {
+        // 一旦該当プロジェクトの紐づけをクリアして再登録
+        const { error: delErr } = await sb.from('project_members').delete().eq('project_id', projId);
+        if (delErr) throw delErr;
+
+        if (selectedUserIds.length > 0) {
+          const rows = selectedUserIds.map(uid => ({ project_id: projId, user_id: uid }));
+          const { error: insErr } = await sb.from('project_members').insert(rows);
+          if (insErr) throw insErr;
+        }
+
+        const selectedCompanies = [...new Set(
+          allProfiles.filter(u => selectedUserIds.includes(u.id)).map(u => u.company)
+        )];
+        await sb.from('projects').update({
+          company: selectedCompanies.length > 0 ? selectedCompanies.join(', ') : '未割り当て'
+        }).eq('id', projId);
+
+        await loadAllData();
+        hideLoading();
+      } catch (err) {
+        hideLoading();
+        alert('更新エラー: ' + err.message);
+      }
     }
   </script>
 </body>
