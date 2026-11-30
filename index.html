@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>現場進捗・機器報告ポータル</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%;
+      background-color: #f1f5f9; color: #1e293b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .loader { border-top-color: #2563eb; animation: spinner 0.8s linear infinite; }
+    @keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .chat-bubble-in { animation: popIn 0.22s ease-out forwards; }
+    @keyframes popIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+
+  <!-- ローディング -->
+  <div id="loading" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex-col items-center justify-center text-white">
+    <div class="loader rounded-full border-4 border-slate-200 h-12 w-12 mb-3"></div>
+    <p id="loading-text" class="font-bold text-sm">通信中...</p>
+  </div>
+
+  <!-- ① ログイン画面 -->
+  <div id="login-screen" class="w-full px-4 py-10">
+    <div class="bg-white rounded-2xl shadow-md max-w-md mx-auto p-6 border border-slate-200">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-600 text-white text-xl mb-2.5 shadow">
+          <i class="fa-solid fa-clipboard-check"></i>
+        </div>
+        <h1 class="text-lg font-bold text-slate-900">現場進捗・機器報告ポータル</h1>
+        <p class="text-xs text-slate-500 mt-1">メールアドレスとパスワードでログイン</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">メールアドレス</label>
+          <input type="email" id="login-email" required placeholder="example@company.co.jp" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base bg-slate-50">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">パスワード</label>
+          <input type="password" id="login-pw" required placeholder="パスワードを入力" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base bg-slate-50">
+        </div>
+        <p id="login-error" class="text-red-600 text-xs font-bold hidden"></p>
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow text-base">
+          ログイン
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ② メイン画面 -->
+  <div id="main-wrapper" class="hidden w-full pb-12">
+    <header class="bg-white border-b border-slate-200 w-full sticky top-0 z-30">
+      <div class="max-w-4xl mx-auto px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center text-sm shrink-0">
+            <i class="fa-solid fa-helmet-safety"></i>
+          </span>
+          <div class="min-w-0">
+            <h1 class="font-bold text-sm leading-tight truncate" id="header-title">現場報告システム</h1>
+            <p id="user-badge" class="text-[11px] text-slate-500 truncate"></p>
+          </div>
+        </div>
+        <button onclick="logout()" class="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg font-bold shrink-0">
+          ログアウト
+        </button>
+      </div>
+    </header>
+
+    <!-- 現場職人向け：チャットUI -->
+    <div id="chat-view" class="hidden max-w-xl w-full mx-auto">
+      <div id="chat-messages" class="bg-[#dce6f5] p-3.5 space-y-3.5 min-h-[240px]"></div>
+      <div id="chat-controls" class="bg-white border-t border-b border-slate-200 p-4 shadow-sm"></div>
+    </div>
+
+    <!-- 自社管理者向け：一覧UI -->
+    <div id="admin-view" class="hidden max-w-4xl w-full mx-auto px-3.5 pt-4 space-y-4">
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-bold text-slate-500">対象プロジェクト</span>
+          <div class="flex gap-2">
+            <button onclick="loadAllData()" class="text-xs bg-slate-100 px-3 py-1.5 rounded-lg font-bold text-slate-600">
+              <i class="fa-solid fa-rotate-right mr-1"></i>更新
+            </button>
+            <button onclick="openProjectModal()" class="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg font-bold">
+              <i class="fa-solid fa-plus mr-1"></i>新規案件
+            </button>
+          </div>
+        </div>
+        <select id="admin-project-select" onchange="renderAdminDevices()" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 font-bold text-base"></select>
+        <div id="admin-project-meta" class="mt-2 text-xs text-slate-500"></div>
+      </div>
+
+      <div id="admin-device-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </div>
+  </div>
+
+  <!-- 新規プロジェクトモーダル -->
+  <div id="project-modal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl">
+      <div class="flex justify-between items-center pb-3 border-b">
+        <h3 class="font-bold text-base">新規プロジェクト作成</h3>
+        <button onclick="closeProjectModal()" class="text-slate-400 p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="submitNewProject(event)" class="space-y-3.5 mt-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">プロジェクト名 *</label>
+          <input type="text" id="new-proj-name" required class="w-full p-3 rounded-xl border border-slate-300 text-base">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">担当協力会社名 *</label>
+          <input type="text" id="new-proj-company" required placeholder="例: 株式会社サンプル電設" class="w-full p-3 rounded-xl border border-slate-300 text-base">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">納期・備考</label>
+          <input type="text" id="new-proj-note" class="w-full p-3 rounded-xl border border-slate-300 text-base">
+        </div>
+        <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3.5 rounded-xl text-base">作成する</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // ★ここにSupabaseの「Project URL」と「anon publicキー」を貼り付けてください
+    const SUPABASE_URL = 'https://dnxtfassgvrxctzlpbsp.supabase.co/rest/v1/';
+    const SUPABASE_ANON_KEY = 'sb_publishable_zBVZagGSv9oHToJbLnscRg_XR8uoVdR';
+
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentProfile = null;
+    let projects = [];
+    let devices = [];
+    let chatState = {};
+
+    function showLoading(msg) {
+      document.getElementById('loading-text').innerText = msg || '通信中...';
+      document.getElementById('loading').classList.remove('hidden');
+      document.getElementById('loading').classList.add('flex');
+    }
+    function hideLoading() {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('loading').classList.remove('flex');
+    }
+
+    // 起動時にログイン済みセッションを確認
+    window.addEventListener('DOMContentLoaded', async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) {
+        await initUserSession(session.user.id);
+      }
+    });
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-pw').value.trim();
+      document.getElementById('login-error').classList.add('hidden');
+      showLoading('ログイン認証中...');
+
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        hideLoading();
+        const errEl = document.getElementById('login-error');
+        errEl.innerText = 'ログイン失敗: メールアドレスまたはパスワードを確認してください。';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      await initUserSession(data.user.id);
+    }
+
+    async function initUserSession(userId) {
+      showLoading('ユーザー情報取得中...');
+      const { data: profile, error } = await sb.from('profiles').select('*').eq('id', userId).single();
+      if (error || !profile) {
+        hideLoading();
+        alert('ユーザープロフィールが未登録です。管理者に連絡してください。');
+        await sb.auth.signOut();
+        return;
+      }
+      currentProfile = profile;
+      await loadAllData();
+      hideLoading();
+
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('main-wrapper').classList.remove('hidden');
+      document.getElementById('user-badge').innerText = `${currentProfile.name}（${currentProfile.company}）`;
+
+      if (currentProfile.role === 'admin') {
+        document.getElementById('chat-view').classList.add('hidden');
+        document.getElementById('admin-view').classList.remove('hidden');
+        document.getElementById('header-title').innerText = '進捗管理ダッシュボード';
+        renderAdminProjects();
+      } else {
+        document.getElementById('admin-view').classList.add('hidden');
+        document.getElementById('chat-view').classList.remove('hidden');
+        document.getElementById('header-title').innerText = '現場報告チャット';
+        startChatFlow();
+      }
+    }
+
+    async function loadAllData() {
+      const [projRes, devRes] = await Promise.all([
+        sb.from('projects').select('*').order('created_at', { ascending: true }),
+        sb.from('devices').select('*').order('id', { ascending: true })
+      ]);
+      projects = projRes.data || [];
+      devices = devRes.data || [];
+      if (currentProfile && currentProfile.role === 'admin') {
+        renderAdminProjects();
+      }
+    }
+
+    async function logout() {
+      await sb.auth.signOut();
+      currentProfile = null;
+      document.getElementById('main-wrapper').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    /* ================= チャットUI ================= */
+    function scrollToControls() {
+      setTimeout(() => {
+        const ctrl = document.getElementById('chat-controls');
+        if (ctrl) ctrl.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      }, 100);
+    }
+
+    function addBotMsg(html) {
+      const box = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.className = 'flex items-start gap-2 chat-bubble-in';
+      div.innerHTML = `
+        <div class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 text-xs shadow-sm">
+          <i class="fa-solid fa-robot"></i>
+        </div>
+        <div class="bg-white rounded-2xl rounded-tl-none px-3.5 py-2.5 shadow-sm text-sm text-slate-800 max-w-[84%] leading-relaxed border border-slate-100">${html}</div>
+      `;
+      box.appendChild(div);
+      scrollToControls();
+    }
+
+    function addUserMsg(text, imgSrc) {
+      const box = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.className = 'flex justify-end chat-bubble-in';
+      const imgHtml = imgSrc ? `<img src="${imgSrc}" class="mt-2 max-h-36 rounded-xl">` : '';
+      div.innerHTML = `
+        <div class="bg-emerald-600 text-white rounded-2xl rounded-tr-none px-3.5 py-2.5 shadow-sm text-sm font-bold max-w-[84%]">
+          <div>${text}</div>${imgHtml}
+        </div>
+      `;
+      box.appendChild(div);
+      scrollToControls();
+    }
+
+    function setControls(html) {
+      document.getElementById('chat-controls').innerHTML = html;
+      scrollToControls();
+    }
+
+    function startChatFlow() {
+      chatState = { isNewDevice: false, projectId: '', deviceId: '', deviceName: '', location: '', status: '', progress: 0, photoBlob: null, photoPreview: null, memo: '' };
+      document.getElementById('chat-messages').innerHTML = '';
+
+      if (projects.length === 0) {
+        addBotMsg('現在、担当しているプロジェクトが登録されていません。');
+        setControls('<button onclick="loadAllData().then(startChatFlow)" class="w-full py-3.5 bg-slate-800 text-white rounded-xl font-bold text-sm">再読み込み</button>');
+        return;
+      }
+
+      addBotMsg(`お疲れ様です、<b>${currentProfile.name}</b>さん！<br>どの現場（プロジェクト）の報告をしますか？`);
+      let btns = '<div class="space-y-2.5">';
+      projects.forEach(p => {
+        btns += `<button type="button" onclick="selectChatProject('${p.id}')" class="w-full text-left p-3.5 rounded-xl border-2 border-blue-200 bg-blue-50 font-bold text-slate-800 text-sm flex items-center justify-between">
+          <span><i class="fa-solid fa-building text-blue-600 mr-2"></i>${p.name}</span>
+          <i class="fa-solid fa-chevron-right text-blue-500"></i>
+        </button>`;
+      });
+      btns += '</div>';
+      setControls(btns);
+    }
+
+    function selectChatProject(projId) {
+      const proj = projects.find(p => p.id === projId);
+      if (!proj) return;
+      chatState.projectId = proj.id;
+      addUserMsg(proj.name);
+      addBotMsg('対象となる<b>機器・物品</b>を選んでください。');
+
+      const devs = devices.filter(d => d.project_id === projId);
+      let btns = '<div class="space-y-2.5">';
+      devs.forEach(d => {
+        btns += `<button type="button" onclick="selectChatDevice('${d.id}')" class="w-full text-left p-3.5 rounded-xl border border-slate-300 bg-slate-50 font-bold text-sm flex items-center justify-between">
+          <div>
+            <div class="text-slate-900">${d.name}</div>
+            <div class="text-xs text-slate-500 font-normal mt-0.5">現在: ${d.status}（${d.progress}%） / ${d.location || '場所未指定'}</div>
+          </div>
+          <i class="fa-solid fa-chevron-right text-slate-400"></i>
+        </button>`;
+      });
+      btns += `<button type="button" onclick="startNewDeviceChat()" class="w-full p-3.5 rounded-xl border-2 border-dashed border-emerald-500 bg-emerald-50 text-emerald-800 font-bold text-sm text-center">
+        <i class="fa-solid fa-plus-circle mr-1"></i>新しい機器・物品を登録する
+      </button>
+      <button type="button" onclick="startChatFlow()" class="w-full py-2 text-xs text-slate-500 font-bold">← 現場選択に戻る</button></div>`;
+      setControls(btns);
+    }
+
+    function startNewDeviceChat() {
+      chatState.isNewDevice = true;
+      addUserMsg('新しい機器・物品を登録する');
+      addBotMsg('登録する<b>機器名</b>と<b>設置場所</b>を入力してください。');
+      setControls(`
+        <div class="space-y-2.5">
+          <input type="text" id="chat-new-name" placeholder="機器名（例: 制御盤 B-1）※必須" class="w-full p-3.5 rounded-xl border border-slate-300 text-base">
+          <input type="text" id="chat-new-loc" placeholder="設置場所（例: 2F 機械室）" class="w-full p-3.5 rounded-xl border border-slate-300 text-base">
+          <button type="button" onclick="confirmNewDeviceName()" class="w-full bg-emerald-600 text-white font-bold py-3.5 rounded-xl text-base">次へ進む</button>
+        </div>
+      `);
+    }
+
+    function confirmNewDeviceName() {
+      const name = document.getElementById('chat-new-name').value.trim();
+      const loc = document.getElementById('chat-new-loc').value.trim();
+      if (!name) return alert('機器名を入力してください。');
+      chatState.deviceName = name;
+      chatState.location = loc;
+      addUserMsg(name + (loc ? `（${loc}）` : ''));
+      askStatusStep();
+    }
+
+    function selectChatDevice(devId) {
+      const dev = devices.find(d => d.id === devId);
+      if (!dev) return;
+      chatState.isNewDevice = false;
+      chatState.deviceId = dev.id;
+      chatState.deviceName = dev.name;
+      addUserMsg(dev.name);
+      askStatusStep();
+    }
+
+    function askStatusStep() {
+      addBotMsg('現在の<b>作業状況</b>をタップしてください。');
+      setControls(`
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="selectChatStatus('作業中', 50)" class="p-4 rounded-xl bg-blue-600 text-white font-bold text-sm shadow-sm">🔧 作業中 (50%)</button>
+          <button type="button" onclick="selectChatStatus('完了', 100)" class="p-4 rounded-xl bg-emerald-600 text-white font-bold text-sm shadow-sm">✅ 作業完了 (100%)</button>
+          <button type="button" onclick="selectChatStatus('確認待ち', 80)" class="p-3.5 rounded-xl bg-amber-500 text-white font-bold text-sm shadow-sm">👀 確認待ち (80%)</button>
+          <button type="button" onclick="selectChatStatus('異常・要対応', 30)" class="p-3.5 rounded-xl bg-red-600 text-white font-bold text-sm shadow-sm">⚠️ 異常・要対応</button>
+        </div>
+      `);
+    }
+
+    function selectChatStatus(status, progress) {
+      chatState.status = status;
+      chatState.progress = progress;
+      addUserMsg(`${status}（進捗 ${progress}%）`);
+      addBotMsg('現場の<b>写真</b>を撮影・添付しますか？');
+      setControls(`
+        <div class="space-y-2.5">
+          <label for="chat-camera-input" class="w-full py-4 rounded-xl bg-blue-600 text-white font-bold text-base flex items-center justify-center gap-2 cursor-pointer shadow">
+            <i class="fa-solid fa-camera text-lg"></i> カメラを起動して撮影
+          </label>
+          <input type="file" id="chat-camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleChatPhoto(event)">
+          <button type="button" onclick="skipChatPhoto()" class="w-full py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">写真はスキップして次へ</button>
+        </div>
+      `);
+    }
+
+    function handleChatPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      showLoading('写真を最適化中...');
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxWidth = 1200;
+          let w = img.width, h = img.height;
+          if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          chatState.photoPreview = canvas.toDataURL('image/jpeg', 0.75);
+          canvas.toBlob(blob => {
+            chatState.photoBlob = blob;
+            hideLoading();
+            addUserMsg('写真を添付しました', chatState.photoPreview);
+            askMemoStep();
+          }, 'image/jpeg', 0.75);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function skipChatPhoto() {
+      chatState.photoBlob = null;
+      addUserMsg('写真なし');
+      askMemoStep();
+    }
+
+    function askMemoStep() {
+      addBotMsg('最後に、<b>報告メモ</b>があれば入力して送信してください。');
+      setControls(`
+        <div class="space-y-2.5">
+          <input type="text" id="chat-memo-input" placeholder="例: 設置完了、異常なし" class="w-full p-3.5 rounded-xl border border-slate-300 text-base">
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="submitChatReport(true)" class="py-3.5 rounded-xl bg-slate-200 text-slate-700 font-bold text-sm">メモなしで送信</button>
+            <button type="button" onclick="submitChatReport(false)" class="py-3.5 rounded-xl bg-emerald-600 text-white font-bold text-base shadow">報告を送信する</button>
+          </div>
+        </div>
+      `);
+    }
+
+    async function submitChatReport(noMemo) {
+      const memoText = noMemo ? '' : document.getElementById('chat-memo-input').value.trim();
+      chatState.memo = memoText;
+      addUserMsg(memoText ? `メモ: ${memoText}` : '（メモなしで送信）');
+      showLoading('サーバーへ送信中...');
+
+      try {
+        let photoUrl = '';
+        if (chatState.photoBlob) {
+          const filePath = `${chatState.projectId}/${Date.now()}.jpg`;
+          const { error: upErr } = await sb.storage.from('device-photos').upload(filePath, chatState.photoBlob, { contentType: 'image/jpeg' });
+          if (upErr) throw upErr;
+          const { data: urlData } = sb.storage.from('device-photos').getPublicUrl(filePath);
+          photoUrl = urlData.publicUrl;
+        }
+
+        if (chatState.isNewDevice) {
+          const newId = 'DEV-' + Date.now().toString().slice(-6);
+          const { error } = await sb.from('devices').insert({
+            id: newId,
+            project_id: chatState.projectId,
+            name: chatState.deviceName,
+            location: chatState.location,
+            status: chatState.status,
+            progress: chatState.progress,
+            photo_url: photoUrl,
+            memo: chatState.memo,
+            updated_at: new Date().toISOString(),
+            updated_by: currentProfile.name
+          });
+          if (error) throw error;
+        } else {
+          const updateFields = {
+            status: chatState.status,
+            progress: chatState.progress,
+            memo: chatState.memo,
+            updated_at: new Date().toISOString(),
+            updated_by: currentProfile.name
+          };
+          if (photoUrl) updateFields.photo_url = photoUrl;
+          const { error } = await sb.from('devices').update(updateFields).eq('id', chatState.deviceId);
+          if (error) throw error;
+        }
+
+        await loadAllData();
+        hideLoading();
+        addBotMsg('🎉 <b>報告の登録が完了しました！</b><br>続けて別の機器も報告しますか？');
+        setControls(`
+          <div class="space-y-2.5">
+            <button type="button" onclick="selectChatProject('${chatState.projectId}')" class="w-full py-3.5 rounded-xl bg-blue-600 text-white font-bold text-sm">同じ現場の別の機器を報告する</button>
+            <button type="button" onclick="startChatFlow()" class="w-full py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">最初の現場選択に戻る</button>
+          </div>
+        `);
+      } catch (err) {
+        hideLoading();
+        addBotMsg('⚠️ エラーが発生しました: ' + err.message);
+      }
+    }
+
+    /* ================= 自社管理者UI ================= */
+    function renderAdminProjects() {
+      const sel = document.getElementById('admin-project-select');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      projects.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `[${p.id}] ${p.name}（担当: ${p.company}）`;
+        sel.appendChild(opt);
+      });
+      if (prev && projects.some(p => p.id === prev)) sel.value = prev;
+      renderAdminDevices();
+    }
+
+    function renderAdminDevices() {
+      const projId = document.getElementById('admin-project-select').value;
+      const proj = projects.find(p => p.id === projId);
+      if (proj) {
+        document.getElementById('admin-project-meta').innerText = `担当協力会社: ${proj.company} ｜ 備考: ${proj.note || 'なし'}`;
+      }
+      const list = document.getElementById('admin-device-list');
+      const filtered = devices.filter(d => d.project_id === projId);
+      list.innerHTML = '';
+
+      filtered.forEach(d => {
+        const dt = d.updated_at ? new Date(d.updated_at).toLocaleString('ja-JP', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+        const photoLink = d.photo_url
+          ? `<a href="${d.photo_url}" target="_blank" class="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-image mr-1"></i>現場写真を見る</a>`
+          : `<span class="text-xs text-slate-400">写真なし</span>`;
+
+        const card = document.createElement('div');
+        card.className = 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2';
+        card.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-sm text-slate-900">${d.name}</span>
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">${d.status} (${d.progress}%)</span>
+          </div>
+          <div class="w-full bg-slate-100 h-2 rounded-full"><div class="bg-blue-600 h-2 rounded-full" style="width:${d.progress}%"></div></div>
+          <p class="text-xs text-slate-600 bg-slate-50 p-2 rounded-lg">${d.memo || 'メモなし'}</p>
+          <div class="flex justify-between items-center pt-1">
+            ${photoLink}
+            <span class="text-[11px] text-slate-400">${dt} (${d.updated_by})</span>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function openProjectModal() {
+      document.getElementById('project-modal').classList.remove('hidden');
+      document.getElementById('project-modal').classList.add('flex');
+    }
+    function closeProjectModal() {
+      document.getElementById('project-modal').classList.add('hidden');
+      document.getElementById('project-modal').classList.remove('flex');
+    }
+
+    async function submitNewProject(e) {
+      e.preventDefault();
+      const newId = 'PRJ-' + String(projects.length + 1).padStart(3, '0') + '-' + Math.floor(Math.random()*90+10);
+      closeProjectModal();
+      showLoading('プロジェクト作成中...');
+      const { error } = await sb.from('projects').insert({
+        id: newId,
+        name: document.getElementById('new-proj-name').value.trim(),
+        company: document.getElementById('new-proj-company').value.trim(),
+        note: document.getElementById('new-proj-note').value.trim()
+      });
+      if (error) {
+        hideLoading();
+        return alert('作成エラー: ' + error.message);
+      }
+      await loadAllData();
+      hideLoading();
+    }
+  </script>
+</body>
+</html>
