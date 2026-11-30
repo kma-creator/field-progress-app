@@ -577,7 +577,7 @@
       hideLoading();
     }
 
-    /* ================= チャットUI ================= */
+/* ================= チャットUI ================= */
     function scrollToControls() {
       setTimeout(() => {
         const ctrl = document.getElementById('chat-controls');
@@ -640,11 +640,16 @@
       setControls(btns);
     }
 
-    function selectChatProject(projId) {
+    function selectChatProject(projId, isBack = false) {
       const proj = projects.find(p => p.id === projId);
       if (!proj) return;
       chatState.projectId = proj.id;
-      addUserMsg(proj.name);
+      chatState.isNewDevice = false;
+      chatState.deviceId = '';
+      chatState.deviceName = '';
+      chatState.location = '';
+
+      addUserMsg(isBack ? '（機器選択へ戻る）' : proj.name);
       addBotMsg('対象となる<b>機器・物品</b>を選んでください。');
 
       const devs = devices.filter(d => d.project_id === projId);
@@ -661,19 +666,22 @@
       btns += `<button type="button" onclick="startNewDeviceChat()" class="w-full p-3.5 rounded-xl border-2 border-dashed border-emerald-500 bg-emerald-50 text-emerald-800 font-bold text-sm text-center">
         <i class="fa-solid fa-plus-circle mr-1"></i>新しい機器・物品を登録する
       </button>
-      <button type="button" onclick="startChatFlow()" class="w-full py-2 text-xs text-slate-500 font-bold">← 現場選択に戻る</button></div>`;
+      <button type="button" onclick="startChatFlow()" class="w-full py-2.5 text-xs text-slate-500 hover:text-slate-700 font-bold">← 現場選択に戻る</button></div>`;
       setControls(btns);
     }
 
-    function startNewDeviceChat() {
+    function startNewDeviceChat(isBack = false) {
       chatState.isNewDevice = true;
-      addUserMsg('新しい機器・物品を登録する');
+      addUserMsg(isBack ? '（機器情報の入力へ戻る）' : '新しい機器・物品を登録する');
       addBotMsg('登録する<b>機器名</b>と<b>設置場所</b>を入力してください。');
+      const savedName = (chatState.deviceName || '').replace(/"/g, '&quot;');
+      const savedLoc = (chatState.location || '').replace(/"/g, '&quot;');
       setControls(`
         <div class="space-y-2.5">
-          <input type="text" id="chat-new-name" placeholder="機器名（例: 制御盤 B-1）※必須" class="w-full p-3.5 rounded-xl border border-slate-300 text-base">
-          <input type="text" id="chat-new-loc" placeholder="設置場所（例: 2F 機械室）" class="w-full p-3.5 rounded-xl border border-slate-300 text-base">
+          <input type="text" id="chat-new-name" value="${savedName}" placeholder="機器名（例: 制御盤 B-1）※必須" class="w-full p-3.5 rounded-xl border border-slate-300 text-base">
+          <input type="text" id="chat-new-loc" value="${savedLoc}" placeholder="設置場所（例: 2F 機械室）" class="w-full p-3.5 rounded-xl border border-slate-300 text-base">
           <button type="button" onclick="confirmNewDeviceName()" class="w-full bg-emerald-600 text-white font-bold py-3.5 rounded-xl text-base">次へ進む</button>
+          <button type="button" onclick="selectChatProject('${chatState.projectId}', true)" class="w-full py-2.5 text-xs text-slate-500 hover:text-slate-700 font-bold">← 機器選択に戻る</button>
         </div>
       `);
     }
@@ -698,22 +706,42 @@
       askStatusStep();
     }
 
-    function askStatusStep() {
-      addBotMsg('現在の<b>作業状況</b>をタップしてください。');
+    function backFromStatusStep() {
+      if (chatState.isNewDevice) {
+        startNewDeviceChat(true);
+      } else {
+        selectChatProject(chatState.projectId, true);
+      }
+    }
+
+    function askStatusStep(isBack = false) {
+      if (isBack) {
+        addUserMsg('（作業状況の選択へ戻る）');
+      }
+      addBotMsg(`「<b>${chatState.deviceName}</b>」の現在の<b>作業状況</b>をタップしてください。`);
       setControls(`
-        <div class="grid grid-cols-2 gap-2.5">
-          <button type="button" onclick="selectChatStatus('作業中', 50)" class="p-4 rounded-xl bg-blue-600 text-white font-bold text-sm shadow-sm">🔧 作業中 (50%)</button>
-          <button type="button" onclick="selectChatStatus('完了', 100)" class="p-4 rounded-xl bg-emerald-600 text-white font-bold text-sm shadow-sm">✅ 作業完了 (100%)</button>
-          <button type="button" onclick="selectChatStatus('確認待ち', 80)" class="p-3.5 rounded-xl bg-amber-500 text-white font-bold text-sm shadow-sm">👀 確認待ち (80%)</button>
-          <button type="button" onclick="selectChatStatus('異常・要対応', 30)" class="p-3.5 rounded-xl bg-red-600 text-white font-bold text-sm shadow-sm">⚠️ 異常・要対応</button>
+        <div class="space-y-2.5">
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="selectChatStatus('作業中', 50)" class="p-4 rounded-xl bg-blue-600 text-white font-bold text-sm shadow-sm">🔧 作業中 (50%)</button>
+            <button type="button" onclick="selectChatStatus('完了', 100)" class="p-4 rounded-xl bg-emerald-600 text-white font-bold text-sm shadow-sm">✅ 作業完了 (100%)</button>
+            <button type="button" onclick="selectChatStatus('確認待ち', 80)" class="p-3.5 rounded-xl bg-amber-500 text-white font-bold text-sm shadow-sm">👀 確認待ち (80%)</button>
+            <button type="button" onclick="selectChatStatus('異常・要対応', 30)" class="p-3.5 rounded-xl bg-red-600 text-white font-bold text-sm shadow-sm">⚠️ 異常・要対応</button>
+          </div>
+          <button type="button" onclick="backFromStatusStep()" class="w-full py-2.5 text-xs text-slate-500 hover:text-slate-700 font-bold">
+            ← ${chatState.isNewDevice ? '機器名・設置場所の入力に戻る' : '機器・物品の選択に戻る'}
+          </button>
         </div>
       `);
     }
 
-    function selectChatStatus(status, progress) {
-      chatState.status = status;
-      chatState.progress = progress;
-      addUserMsg(`${status}（進捗 ${progress}%）`);
+    function selectChatStatus(status, progress, isBack = false) {
+      if (!isBack) {
+        chatState.status = status;
+        chatState.progress = progress;
+        addUserMsg(`${status}（進捗 ${progress}%）`);
+      } else {
+        addUserMsg('（写真の添付へ戻る）');
+      }
       addBotMsg('現場の<b>写真</b>を撮影・添付しますか？');
       setControls(`
         <div class="space-y-2.5">
@@ -722,6 +750,7 @@
           </label>
           <input type="file" id="chat-camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleChatPhoto(event)">
           <button type="button" onclick="skipChatPhoto()" class="w-full py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">写真はスキップして次へ</button>
+          <button type="button" onclick="askStatusStep(true)" class="w-full py-2 text-xs text-slate-500 hover:text-slate-700 font-bold">← 作業状況の選択に戻る</button>
         </div>
       `);
     }
@@ -755,6 +784,7 @@
 
     function skipChatPhoto() {
       chatState.photoBlob = null;
+      chatState.photoPreview = null;
       addUserMsg('写真なし');
       askMemoStep();
     }
@@ -768,6 +798,7 @@
             <button type="button" onclick="submitChatReport(true)" class="py-3.5 rounded-xl bg-slate-200 text-slate-700 font-bold text-sm">メモなしで送信</button>
             <button type="button" onclick="submitChatReport(false)" class="py-3.5 rounded-xl bg-emerald-600 text-white font-bold text-base shadow">報告を送信する</button>
           </div>
+          <button type="button" onclick="selectChatStatus(chatState.status, chatState.progress, true)" class="w-full py-2 text-xs text-slate-500 hover:text-slate-700 font-bold">← 写真の添付に戻る</button>
         </div>
       `);
     }
