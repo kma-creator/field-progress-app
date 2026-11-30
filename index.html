@@ -676,27 +676,36 @@
       `);
     }
 
-    function handleChatPhoto(event) {
+function handleChatPhoto(event) {
       const file = event.target.files[0];
       if (!file) return;
-      showLoading('写真を最適化中...');
+      showLoading('高画質で写真を準備中...');
       const reader = new FileReader();
       reader.onload = function(e) {
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement('canvas');
-          const maxWidth = 1200;
+          // 施工写真用に4K相当（4000px）まで維持（元の写真がそれ以下なら縮小しない）
+          const maxWidth = 4000;
           let w = img.width, h = img.height;
-          if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
-          canvas.width = w; canvas.height = h;
+          if (w > maxWidth) {
+            h = Math.round((h * maxWidth) / w);
+            w = maxWidth;
+          }
+          canvas.width = w;
+          canvas.height = h;
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-          chatState.photoPreview = canvas.toDataURL('image/jpeg', 0.75);
+
+          // チャット画面のプレビュー用（軽量表示）
+          chatState.photoPreview = canvas.toDataURL('image/jpeg', 0.6);
+
+          // サーバー保存用（画質92%の高精細JPEG）
           canvas.toBlob(blob => {
             chatState.photoBlob = blob;
             hideLoading();
-            addUserMsg('写真を添付しました', chatState.photoPreview);
+            addUserMsg('写真を添付しました（高画質）', chatState.photoPreview);
             askMemoStep();
-          }, 'image/jpeg', 0.75);
+          }, 'image/jpeg', 0.92);
         };
         img.src = e.target.result;
       };
