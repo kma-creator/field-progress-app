@@ -69,7 +69,7 @@
             <p id="user-badge" class="text-[11px] text-slate-500 truncate"></p>
           </div>
         </div>
-        <button onclick="logout()" class="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg font-bold shrink-0">
+        <button onclick="logout()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-bold shrink-0">
           ログアウト
         </button>
       </div>
@@ -81,55 +81,160 @@
       <div id="chat-controls" class="bg-white border-t border-b border-slate-200 p-4 shadow-sm"></div>
     </div>
 
-    <!-- 自社管理者向け：一覧UI -->
+    <!-- 自社管理者向け：ダッシュボードUI -->
     <div id="admin-view" class="hidden max-w-4xl w-full mx-auto px-3.5 pt-4 space-y-4">
-      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="text-xs font-bold text-slate-500">対象プロジェクト</span>
-          <div class="flex gap-2">
-            <button onclick="loadAllData()" class="text-xs bg-slate-100 px-3 py-1.5 rounded-lg font-bold text-slate-600">
-              <i class="fa-solid fa-rotate-right mr-1"></i>更新
-            </button>
-            <button onclick="openProjectModal()" class="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg font-bold">
-              <i class="fa-solid fa-plus mr-1"></i>新規案件
-            </button>
-          </div>
-        </div>
-        <select id="admin-project-select" onchange="renderAdminDevices()" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 font-bold text-base"></select>
-        <div id="admin-project-meta" class="mt-2 text-xs text-slate-500"></div>
+
+      <!-- 管理メニュータブ -->
+      <div class="bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-2 gap-1.5">
+        <button type="button" id="tab-btn-projects" onclick="switchAdminTab('projects')"
+          class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm flex items-center justify-center gap-1.5 transition">
+          <i class="fa-solid fa-list-check"></i> プロジェクト・機器進捗
+        </button>
+        <button type="button" id="tab-btn-users" onclick="switchAdminTab('users')"
+          class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1.5 transition">
+          <i class="fa-solid fa-users-gear"></i> 担当者・協力会社管理
+        </button>
       </div>
 
-      <div id="admin-device-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      <!-- タブ①：プロジェクト・機器進捗 -->
+      <div id="admin-tab-projects" class="space-y-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-bold text-slate-500">対象プロジェクト</span>
+            <div class="flex gap-2">
+              <button onclick="loadAllData()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-bold text-slate-600">
+                <i class="fa-solid fa-rotate-right mr-1"></i>更新
+              </button>
+              <button onclick="openProjectModal()" class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg font-bold">
+                <i class="fa-solid fa-plus mr-1"></i>新規案件
+              </button>
+            </div>
+          </div>
+          <select id="admin-project-select" onchange="renderAdminDevices()" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 font-bold text-base"></select>
+          <div id="admin-project-meta" class="mt-2 text-xs text-slate-500"></div>
+        </div>
+
+        <div id="admin-device-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+
+      <!-- タブ②：担当者・協力会社管理 -->
+      <div id="admin-tab-users" class="hidden space-y-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-bold text-sm text-slate-900">登録アカウント一覧</h2>
+            <p class="text-xs text-slate-500 mt-0.5">協力会社・自社担当者のログインID発行や権限変更が行えます</p>
+          </div>
+          <button onclick="openNewUserModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-user-plus"></i> 新規アカウント発行
+          </button>
+        </div>
+
+        <div id="admin-user-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+
     </div>
   </div>
+
+  <!-- 会社名サジェスト用データリスト -->
+  <datalist id="company-suggestions"></datalist>
 
   <!-- 新規プロジェクトモーダル -->
   <div id="project-modal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4">
     <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl">
       <div class="flex justify-between items-center pb-3 border-b">
         <h3 class="font-bold text-base">新規プロジェクト作成</h3>
-        <button onclick="closeProjectModal()" class="text-slate-400 p-1"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('project-modal')" class="text-slate-400 p-1"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <form onsubmit="submitNewProject(event)" class="space-y-3.5 mt-4">
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">プロジェクト名 *</label>
-          <input type="text" id="new-proj-name" required class="w-full p-3 rounded-xl border border-slate-300 text-base">
+          <input type="text" id="new-proj-name" required placeholder="例: 神戸支店 空調更新工事" class="w-full p-3 rounded-xl border border-slate-300 text-base">
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">担当協力会社名 *</label>
-          <input type="text" id="new-proj-company" required placeholder="例: 株式会社サンプル電設" class="w-full p-3 rounded-xl border border-slate-300 text-base">
+          <input type="text" id="new-proj-company" list="company-suggestions" required placeholder="選択または入力（例: 株式会社サンプル電設）" class="w-full p-3 rounded-xl border border-slate-300 text-base">
+          <p class="text-[11px] text-slate-400 mt-1">※アカウントの会社名と一致させると該当協力会社に表示されます</p>
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">納期・備考</label>
-          <input type="text" id="new-proj-note" class="w-full p-3 rounded-xl border border-slate-300 text-base">
+          <input type="text" id="new-proj-note" placeholder="例: 2027年2月末完了予定" class="w-full p-3 rounded-xl border border-slate-300 text-base">
         </div>
-        <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3.5 rounded-xl text-base">作成する</button>
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl text-base">作成する</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 新規アカウント発行モーダル -->
+  <div id="new-user-modal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center pb-3 border-b">
+        <h3 class="font-bold text-base">新規アカウント発行</h3>
+        <button onclick="closeModal('new-user-modal')" class="text-slate-400 p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="submitNewUser(event)" class="space-y-3.5 mt-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">権限（表示画面） *</label>
+          <select id="new-user-role" onchange="handleNewUserRoleChange()" class="w-full p-3 rounded-xl border border-slate-300 text-base bg-slate-50 font-bold">
+            <option value="partner">協力会社（現場チャット報告画面）</option>
+            <option value="admin">自社管理者（全案件管理ダッシュボード）</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">所属会社名 *</label>
+          <input type="text" id="new-user-company" list="company-suggestions" required placeholder="例: 関西設備工業" class="w-full p-3 rounded-xl border border-slate-300 text-base">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">担当者名（表示名） *</label>
+          <input type="text" id="new-user-name" required placeholder="例: 鈴木 一郎（関西設備工業）" class="w-full p-3 rounded-xl border border-slate-300 text-base">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">ログイン用メールアドレス *</label>
+          <input type="email" id="new-user-email" required placeholder="example@partner.co.jp" class="w-full p-3 rounded-xl border border-slate-300 text-base">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">初期パスワード（6文字以上） *</label>
+          <input type="text" id="new-user-pw" required minlength="6" placeholder="例: Partner2026!" class="w-full p-3 rounded-xl border border-slate-300 text-base font-mono">
+        </div>
+        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-xl text-base shadow">
+          この内容でアカウントを発行する
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- アカウント編集モーダル -->
+  <div id="edit-user-modal" class="fixed inset-0 bg-slate-900/60 z-40 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl">
+      <div class="flex justify-between items-center pb-3 border-b">
+        <h3 class="font-bold text-base">アカウント情報の編集</h3>
+        <button onclick="closeModal('edit-user-modal')" class="text-slate-400 p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="submitEditUser(event)" class="space-y-3.5 mt-4">
+        <input type="hidden" id="edit-user-id">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">権限</label>
+          <select id="edit-user-role" class="w-full p-3 rounded-xl border border-slate-300 text-base bg-slate-50 font-bold">
+            <option value="partner">協力会社（現場チャット報告画面）</option>
+            <option value="admin">自社管理者（全案件管理ダッシュボード）</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">所属会社名 *</label>
+          <input type="text" id="edit-user-company" list="company-suggestions" required class="w-full p-3 rounded-xl border border-slate-300 text-base">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">担当者名（表示名） *</label>
+          <input type="text" id="edit-user-name" required class="w-full p-3 rounded-xl border border-slate-300 text-base">
+        </div>
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl text-base">
+          変更を保存する
+        </button>
       </form>
     </div>
   </div>
 
   <script>
-    // ★ここにSupabaseの「Project URL」と「anon publicキー」を貼り付けてください
+    // ★ここにSupabaseの公開用APIキー（Publishable / anon public）を貼り付けてください
     const SUPABASE_URL = 'https://dnxtfassgvrxctzlpbsp.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_zBVZagGSv9oHToJbLnscRg_XR8uoVdR';
 
@@ -138,6 +243,7 @@
     let currentProfile = null;
     let projects = [];
     let devices = [];
+    let allProfiles = [];
     let chatState = {};
 
     function showLoading(msg) {
@@ -150,7 +256,17 @@
       document.getElementById('loading').classList.remove('flex');
     }
 
-    // 起動時にログイン済みセッションを確認
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
       const { data: { session } } = await sb.auth.getSession();
       if (session) {
@@ -197,7 +313,7 @@
         document.getElementById('chat-view').classList.add('hidden');
         document.getElementById('admin-view').classList.remove('hidden');
         document.getElementById('header-title').innerText = '進捗管理ダッシュボード';
-        renderAdminProjects();
+        switchAdminTab('projects');
       } else {
         document.getElementById('admin-view').classList.add('hidden');
         document.getElementById('chat-view').classList.remove('hidden');
@@ -207,15 +323,37 @@
     }
 
     async function loadAllData() {
-      const [projRes, devRes] = await Promise.all([
+      const queries = [
         sb.from('projects').select('*').order('created_at', { ascending: true }),
         sb.from('devices').select('*').order('id', { ascending: true })
-      ]);
-      projects = projRes.data || [];
-      devices = devRes.data || [];
+      ];
       if (currentProfile && currentProfile.role === 'admin') {
-        renderAdminProjects();
+        queries.push(sb.from('profiles').select('*').order('company', { ascending: true }));
       }
+
+      const results = await Promise.all(queries);
+      projects = results[0].data || [];
+      devices = results[1].data || [];
+
+      if (currentProfile && currentProfile.role === 'admin') {
+        allProfiles = (results[2] && results[2].data) ? results[2].data : [];
+        updateCompanySuggestions();
+        renderAdminProjects();
+        renderAdminUsers();
+      }
+    }
+
+    function updateCompanySuggestions() {
+      const companies = [...new Set(
+        allProfiles.filter(u => u.role === 'partner' && u.company).map(u => u.company)
+      )];
+      const dl = document.getElementById('company-suggestions');
+      dl.innerHTML = '';
+      companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c;
+        dl.appendChild(opt);
+      });
     }
 
     async function logout() {
@@ -223,6 +361,170 @@
       currentProfile = null;
       document.getElementById('main-wrapper').classList.add('hidden');
       document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    /* ================= 管理者タブ切替＆ユーザー管理 ================= */
+    function switchAdminTab(tab) {
+      const btnProj = document.getElementById('tab-btn-projects');
+      const btnUsers = document.getElementById('tab-btn-users');
+      const viewProj = document.getElementById('admin-tab-projects');
+      const viewUsers = document.getElementById('admin-tab-users');
+
+      if (tab === 'projects') {
+        btnProj.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm flex items-center justify-center gap-1.5 transition';
+        btnUsers.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1.5 transition';
+        viewProj.classList.remove('hidden');
+        viewUsers.classList.add('hidden');
+      } else {
+        btnUsers.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white shadow-sm flex items-center justify-center gap-1.5 transition';
+        btnProj.className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1.5 transition';
+        viewUsers.classList.remove('hidden');
+        viewProj.classList.add('hidden');
+        renderAdminUsers();
+      }
+    }
+
+    function renderAdminUsers() {
+      const list = document.getElementById('admin-user-list');
+      list.innerHTML = '';
+
+      allProfiles.forEach(u => {
+        const isSelf = (u.id === currentProfile.id);
+        const roleBadge = u.role === 'admin'
+          ? '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">自社管理者</span>'
+          : '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">協力会社（現場）</span>';
+
+        const deleteBtn = isSelf
+          ? '<span class="text-[11px] text-slate-400 font-bold px-2">ログイン中</span>'
+          : `<button type="button" onclick="deleteUserAccount('${u.id}', '${u.name.replace(/'/g, "\\'")}')" class="text-xs text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg font-bold"><i class="fa-solid fa-trash-can mr-1"></i>削除</button>`;
+
+        const card = document.createElement('div');
+        card.className = 'bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between gap-3';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-xs font-bold text-slate-500"><i class="fa-solid fa-building mr-1 text-slate-400"></i>${u.company}</span>
+              ${roleBadge}
+            </div>
+            <div class="font-bold text-base text-slate-900">${u.name}</div>
+          </div>
+          <div class="pt-2.5 border-t border-slate-100 flex items-center justify-end gap-2">
+            <button type="button" onclick="openEditUserModal('${u.id}')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-bold">
+              <i class="fa-solid fa-pen mr-1"></i>編集
+            </button>
+            ${deleteBtn}
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function openNewUserModal() {
+      document.getElementById('new-user-role').value = 'partner';
+      document.getElementById('new-user-company').value = '';
+      document.getElementById('new-user-name').value = '';
+      document.getElementById('new-user-email').value = '';
+      document.getElementById('new-user-pw').value = '';
+      openModal('new-user-modal');
+    }
+
+    function handleNewUserRoleChange() {
+      const role = document.getElementById('new-user-role').value;
+      const compInput = document.getElementById('new-user-company');
+      if (role === 'admin' && !compInput.value) {
+        compInput.value = '自社';
+      } else if (role === 'partner' && compInput.value === '自社') {
+        compInput.value = '';
+      }
+    }
+
+    async function submitNewUser(e) {
+      e.preventDefault();
+      const role = document.getElementById('new-user-role').value;
+      const company = document.getElementById('new-user-company').value.trim();
+      const name = document.getElementById('new-user-name').value.trim();
+      const email = document.getElementById('new-user-email').value.trim();
+      const password = document.getElementById('new-user-pw').value.trim();
+
+      closeModal('new-user-modal');
+      showLoading('アカウントを発行中...');
+
+      try {
+        // 管理者の現在のログインセッションを上書きしない一時クライアントでユーザー作成
+        const tempSb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: { persistSession: false, autoRefreshToken: false }
+        });
+
+        const { data: signUpData, error: signUpErr } = await tempSb.auth.signUp({ email, password });
+        if (signUpErr) throw signUpErr;
+        if (!signUpData || !signUpData.user) {
+          throw new Error('ユーザーの作成に失敗しました（既に登録済みのメールアドレスの可能性があります）。');
+        }
+
+        // サーバー側のadmin専用関数でプロフィール登録＆メール確認完了を実行
+        const { error: rpcErr } = await sb.rpc('admin_register_user_profile', {
+          target_user_id: signUpData.user.id,
+          user_name: name,
+          user_company: company,
+          user_role: role
+        });
+        if (rpcErr) throw rpcErr;
+
+        await loadAllData();
+        hideLoading();
+        alert(`アカウントを発行しました！\n\nログインID: ${email}\nパスワード: ${password}`);
+      } catch (err) {
+        hideLoading();
+        alert('アカウント発行エラー: ' + err.message);
+      }
+    }
+
+    function openEditUserModal(userId) {
+      const u = allProfiles.find(p => p.id === userId);
+      if (!u) return;
+      document.getElementById('edit-user-id').value = u.id;
+      document.getElementById('edit-user-role').value = u.role;
+      document.getElementById('edit-user-company').value = u.company;
+      document.getElementById('edit-user-name').value = u.name;
+      openModal('edit-user-modal');
+    }
+
+    async function submitEditUser(e) {
+      e.preventDefault();
+      const targetId = document.getElementById('edit-user-id').value;
+      const role = document.getElementById('edit-user-role').value;
+      const company = document.getElementById('edit-user-company').value.trim();
+      const name = document.getElementById('edit-user-name').value.trim();
+
+      closeModal('edit-user-modal');
+      showLoading('変更を保存中...');
+
+      const { error } = await sb.rpc('admin_update_user_profile', {
+        target_user_id: targetId,
+        user_name: name,
+        user_company: company,
+        user_role: role
+      });
+
+      if (error) {
+        hideLoading();
+        return alert('更新エラー: ' + error.message);
+      }
+      await loadAllData();
+      hideLoading();
+    }
+
+    async function deleteUserAccount(userId, userName) {
+      if (!confirm(`「${userName}」のアカウントを完全に削除しますか？\n（削除するとこのユーザーはログインできなくなります）`)) return;
+      showLoading('アカウントを削除中...');
+
+      const { error } = await sb.rpc('admin_delete_user', { target_user_id: userId });
+      if (error) {
+        hideLoading();
+        return alert('削除エラー: ' + error.message);
+      }
+      await loadAllData();
+      hideLoading();
     }
 
     /* ================= チャットUI ================= */
@@ -479,7 +781,7 @@
       }
     }
 
-    /* ================= 自社管理者UI ================= */
+    /* ================= 自社管理者UI（プロジェクト・機器） ================= */
     function renderAdminProjects() {
       const sel = document.getElementById('admin-project-select');
       const prev = sel.value;
@@ -503,6 +805,11 @@
       const list = document.getElementById('admin-device-list');
       const filtered = devices.filter(d => d.project_id === projId);
       list.innerHTML = '';
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="col-span-full bg-white p-8 rounded-2xl text-center text-xs text-slate-400 border border-slate-200">このプロジェクトにはまだ機器が登録されていません。</div>';
+        return;
+      }
 
       filtered.forEach(d => {
         const dt = d.updated_at ? new Date(d.updated_at).toLocaleString('ja-JP', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -529,18 +836,16 @@
     }
 
     function openProjectModal() {
-      document.getElementById('project-modal').classList.remove('hidden');
-      document.getElementById('project-modal').classList.add('flex');
-    }
-    function closeProjectModal() {
-      document.getElementById('project-modal').classList.add('hidden');
-      document.getElementById('project-modal').classList.remove('flex');
+      document.getElementById('new-proj-name').value = '';
+      document.getElementById('new-proj-company').value = '';
+      document.getElementById('new-proj-note').value = '';
+      openModal('project-modal');
     }
 
     async function submitNewProject(e) {
       e.preventDefault();
       const newId = 'PRJ-' + String(projects.length + 1).padStart(3, '0') + '-' + Math.floor(Math.random()*90+10);
-      closeProjectModal();
+      closeModal('project-modal');
       showLoading('プロジェクト作成中...');
       const { error } = await sb.from('projects').insert({
         id: newId,
